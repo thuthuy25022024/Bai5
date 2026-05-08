@@ -1,0 +1,45 @@
+name: CI – Build & Coverage Enforcement
+
+on:
+  push:
+    branches: [ "main"]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-test:
+    name: Build, Test & Enforce 80% Coverage
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Cache Maven packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-maven-
+
+      # mvn verify chay: compile → test → jacoco:report → jacoco:check
+      # Neu LINE coverage < 80% → step nay FAIL → job FAIL → PR bi block
+      - name: Build & verify (mvn verify)
+        run: mvn --batch-mode verify
+
+      # Upload report du build pass hay fail
+      # Download tai: Actions run → Artifacts → jacoco-report
+      - name: Upload JaCoCo coverage report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jacoco-report
+          path: target/site/jacoco/index.html
+          retention-days: 14
